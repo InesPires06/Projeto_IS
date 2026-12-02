@@ -531,7 +531,7 @@ public class SolidDatabase
         var chanId = GetChannelId(conn, appId.Value, channelName);
         if (chanId == null) return null;
 
-        string name = string.IsNullOrWhiteSpace(input.ResourceName) ? $"dr-{Guid.NewGuid().ToString("N")[..6]}" : input.ResourceName;
+        string name = EnsureUniqueDataRecordName(conn, chanId.Value, input.ResourceName);
         string dt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
         string contentType = input.ContentType ?? "text/plain";
         string content = input.Content ?? "";
@@ -561,6 +561,8 @@ public class SolidDatabase
 
     public SolidDataRecord? GetDataRecord(string appName, string channelName, string drName)
     {
+        RemoveExpiredResources();
+
         using var conn = OpenConnection();
         string sql =
         @"SELECT dr.ResourceName, dr.ContentType, dr.Content, dr.DtCreation, dr.DtExpiration 
@@ -619,7 +621,7 @@ public class SolidDatabase
         int? chanId = GetChannelId(conn, appId.Value, channelName);
         if (chanId == null) return null;
 
-        string name = string.IsNullOrWhiteSpace(input.ResourceName) ? $"sub-{Guid.NewGuid().ToString("N")[..6]}" : input.ResourceName;
+        string name = EnsureUniqueDataRecordName(conn, chanId.Value, input.ResourceName);
         string dt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
         string sql =
         @"INSERT INTO Subscriptions (ChannelId, ResourceName, Evt, Endpoint, DtCreation, DtExpiration) 
@@ -693,6 +695,9 @@ public class SolidDatabase
 
     public List<SolidSubscription> GetActiveSubscriptions(string appName, string channelName, int evtType)
     {
+
+        RemoveExpiredResources();
+
         var list = new List<SolidSubscription>();
         using var conn = OpenConnection();
 
@@ -704,7 +709,8 @@ public class SolidDatabase
         JOIN Applications a ON c.ApplicationId = a.Id 
         WHERE a.ResourceName = @app 
         AND c.ResourceName = @chan 
-        AND s.Evt = @evt";
+        AND s.Evt = @evt
+        AND (s.Evt = @evt OR s.Evt = 3)";
 
         using var cmd = new SqliteCommand(sql, conn);
         cmd.Parameters.AddWithValue("@app", appName);
@@ -724,5 +730,80 @@ public class SolidDatabase
             });
         }
         return list;
+    }
+
+
+    private int? GetDataRecordId(SqliteConnection connection, int channelId, string drName)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT Id FROM DataRecords WHERE ChannelId = @chanId AND ResourceName = @name;";
+        cmd.Parameters.AddWithValue("@chanId", channelId);
+        cmd.Parameters.AddWithValue("@name", drName);
+        var result = cmd.ExecuteScalar();
+        return result != null ? Convert.ToInt32(result) : null;
+    }
+
+    private int? GetSubscriptionId(SqliteConnection connection, int channelId, string subName)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT Id FROM Subscriptions WHERE ChannelId = @chanId AND ResourceName = @name;";
+        cmd.Parameters.AddWithValue("@chanId", channelId);
+        cmd.Parameters.AddWithValue("@name", subName);
+        var result = cmd.ExecuteScalar();
+        return result != null ? Convert.ToInt32(result) : null;
+    }
+
+    private string EnsureUniqueDataRecordName(SqliteConnection connection, int channelId, string? requestedName)
+    {
+        string baseName = string.IsNullOrWhiteSpace(requestedName) ? "dr" : requestedName.Trim();
+        string candidate = string.IsNullOrWhiteSpace(requestedName)
+            ? $"dr-{Guid.NewGuid().ToString("N")[..6]}"
+            : requestedName.Trim();
+
+        while (GetDataRecordId(connection, channelId, candidate) != null)
+        {
+            candidate = $"{baseName}-{Guid.NewGuid().ToString("N")[..4]}";
+        }
+
+        return candidate;
+    }
+
+    private string EnsureUniqueSubscriptionName(SqliteConnection connection, int channelId, string? requestedName)
+    {
+        string baseName = string.IsNullOrWhiteSpace(requestedName) ? "sub" : requestedName.Trim();
+        string candidate = string.IsNullOrWhiteSpace(requestedName)
+            ? $"sub-{Guid.NewGuid().ToString("N")[..6]}"
+            : requestedName.Trim();
+
+        while (GetSubscriptionId(connection, channelId, candidate) != null)
+        {
+            candidate = $"{baseName}-{Guid.NewGuid().ToString("N")[..4]}";
+        }
+
+        return candidate;
+    }
+
+    public void RemoveExpiredResources()
+    {
+        using var conn = OpenConnection();
+        string nowIso = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss");
+
+        using var cmdDr = conn.CreateCommand();
+        cmdDr.CommandText = @"
+            DELETE FROM DataRecords
+            WHERE DtExpiration IS NOT NULL
+              AND TRIM(DtExpiration) != ''
+              AND DtExpiration <= @now;";
+        cmdDr.Parameters.AddWithValue("@now", nowIso);
+        cmdDr.ExecuteNonQuery();
+
+        using var cmdSub = conn.CreateCommand();
+        cmdSub.CommandText = @"
+            DELETE FROM Subscriptions
+            WHERE DtExpiration IS NOT NULL
+              AND TRIM(DtExpiration) != ''
+              AND DtExpiration <= @now;";
+        cmdSub.Parameters.AddWithValue("@now", nowIso);
+        cmdSub.ExecuteNonQuery();
     }
 }

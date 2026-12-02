@@ -199,4 +199,121 @@ public class SolidController : ControllerBase
 
         return NoContent();
     }
+
+    // =========================================================================
+    // NÍVEL 3: /api/solid/{appName}/{channelName}/{drName}  (Data-Record)
+    // =========================================================================
+
+    [HttpPost("/api/solid/{appName}/{channelName}")]
+    public IActionResult CreateDataRecord(
+        string appName,
+        string channelName,
+        [FromBody] SolidDataRecord? dataRecord)
+    {
+        if (dataRecord == null || dataRecord.ResType != "data-record")
+        {
+            return BadRequest(new
+            {
+                error = "The 'res-type' property is mandatory and must be 'data-record'."
+            });
+        }
+
+        if (_db.GetChannel(appName, channelName) == null)
+            return NotFound(new { error = $"Parent channel '{channelName}' not found in application '{appName}'." });
+
+        var created = _db.CreateDataRecord(appName, channelName, dataRecord);
+        if (created == null)
+            return BadRequest(new { error = "Could not create data-record." });
+
+        // TODO: Disparar notificações para subscrições ativas com evt = 1 (criação)
+        // var subs = _db.GetActiveSubscriptions(appName, channelName, 1);
+
+        return Created($"/api/solid/{appName}/{channelName}/{created.ResourceName}", created);
+    }
+
+    [HttpGet("/api/solid/{appName}/{channelName}/{drName}")]
+    public IActionResult GetDataRecord(string appName, string channelName, string drName)
+    {
+        var dr = _db.GetDataRecord(appName, channelName, drName);
+        if (dr == null)
+            return NotFound(new { error = $"Data-record '{drName}' not found in '{appName}/{channelName}'." });
+
+        return Ok(dr);
+    }
+
+    [HttpDelete("/api/solid/{appName}/{channelName}/{drName}")]
+    public IActionResult DeleteDataRecord(string appName, string channelName, string drName)
+    {
+        if (!_db.DeleteDataRecord(appName, channelName, drName))
+            return NotFound(new { error = $"Data-record '{drName}' not found in '{appName}/{channelName}'." });
+
+        // TODO: Disparar notificações para subscrições ativas com evt = 2 (eliminação)
+        // var subs = _db.GetActiveSubscriptions(appName, channelName, 2);
+
+        return NoContent();
+    }
+
+    // =========================================================================
+    // NÍVEL 3: /api/solid/{appName}/{channelName}/subs/...  (Subscription)
+    // =========================================================================
+
+    [HttpPost("/api/solid/{appName}/{channelName}/subs")]
+    public IActionResult CreateSubscription(
+        string appName,
+        string channelName,
+        [FromBody] SolidSubscription? subscription)
+    {
+        if (subscription == null || subscription.ResType != "subscription")
+        {
+            return BadRequest(new
+            {
+                error = "The 'res-type' property is mandatory and must be 'subscription'."
+            });
+        }
+
+        if (subscription.Evt is not (1 or 2 or 3))
+        {
+            return BadRequest(new
+            {
+                error = "The 'evt' property must be 1 (creation), 2 (deletion), or 3 (both)."
+            });
+        }
+        
+        if (string.IsNullOrWhiteSpace(subscription.Endpoint))
+        {
+            return BadRequest(new
+            {
+                error = "The 'endpoint' property is mandatory."
+            });
+        }
+
+        if (_db.GetChannel(appName, channelName) == null)
+            return NotFound(new { error = $"Parent channel '{channelName}' not found in application '{appName}'." });
+
+        var created = _db.CreateSubscription(appName, channelName, subscription);
+        if (created == null)
+            return BadRequest(new { error = "Could not create subscription." });
+
+        return Created($"/api/solid/{appName}/{channelName}/subs/{created.ResourceName}", created);
+    }
+
+    [HttpGet("/api/solid/{appName}/{channelName}/subs/{subName}")]
+    public IActionResult GetSubscription(string appName, string channelName, string subName)
+    {
+        var sub = _db.GetSubscription(appName, channelName, subName);
+        if (sub == null)
+            return NotFound(new { error = $"Subscription '{subName}' not found in '{appName}/{channelName}/subs'." });
+
+        return Ok(sub);
+    }
+
+    [HttpDelete("/api/solid/{appName}/{channelName}/subs/{subName}")]
+    public IActionResult DeleteSubscription(string appName, string channelName, string subName)
+    {
+        if (!_db.DeleteSubscription(appName, channelName, subName))
+            return NotFound(new { error = $"Subscription '{subName}' not found in '{appName}/{channelName}/subs'." });
+
+        return NoContent();
+    }
+
 }
