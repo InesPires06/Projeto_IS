@@ -1,0 +1,15 @@
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\bin\Debug\net10.0\MoistureSensorApp.exe
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\bin\Debug\net10.0\MoistureSensorApp.deps.json
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\bin\Debug\net10.0\MoistureSensorApp.runtimeconfig.json
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\bin\Debug\net10.0\MoistureSensorApp.dll
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\bin\Debug\net10.0\MoistureSensorApp.pdb
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\obj\Debug\net10.0\MoistureSensorApp.GeneratedMSBuildEditorConfig.editorconfig
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\obj\Debug\net10.0\MoistureSensorApp.AssemblyInfoInputs.cache
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\obj\Debug\net10.0\MoistureSensorApp.AssemblyInfo.cs
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\obj\Debug\net10.0\MoistureSensorApp.csproj.CoreCompileInputs.cache
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\obj\Debug\net10.0\MoistureSensorApp.sourcelink.json
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\obj\Debug\net10.0\MoistureSensorApp.dll
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\obj\Debug\net10.0\refint\MoistureSensorApp.dll
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\obj\Debug\net10.0\MoistureSensorApp.pdb
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\obj\Debug\net10.0\MoistureSensorApp.genruntimeconfig.cache
+C:\IS\proj\Projeto_IS\Project\MoistureSensorApp\obj\Debug\net10.0\ref\MoistureSensorApp.dll

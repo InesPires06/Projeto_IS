@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("WaterValveApp")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0f5d68cb9a08f043a92700c1a5d226ce9603ab6c")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0f733955ac8dcc838afb92e4e0237526c46e44a2")]
 [assembly: System.Reflection.AssemblyProductAttribute("WaterValveApp")]
 [assembly: System.Reflection.AssemblyTitleAttribute("WaterValveApp")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

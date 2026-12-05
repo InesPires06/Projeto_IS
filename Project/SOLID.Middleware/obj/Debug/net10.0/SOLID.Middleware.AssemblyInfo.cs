@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SOLID.Middleware")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b81a6d969669e015c02019a4080a03fd4d989cf3")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0f733955ac8dcc838afb92e4e0237526c46e44a2")]
 [assembly: System.Reflection.AssemblyProductAttribute("SOLID.Middleware")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SOLID.Middleware")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

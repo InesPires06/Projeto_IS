@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\ASUS\\Desktop\\IS\\Projeto_IS\\Project\\SOLID.Middleware\\SOLID.Middleware.csproj": {}
+    "C:\\IS\\proj\\Projeto_IS\\Project\\SOLID.Middleware\\SOLID.Middleware.csproj": {}
   },
   "projects": {
-    "C:\\Users\\ASUS\\Desktop\\IS\\Projeto_IS\\Project\\SOLID.Middleware\\SOLID.Middleware.csproj": {
+    "C:\\IS\\proj\\Projeto_IS\\Project\\SOLID.Middleware\\SOLID.Middleware.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\ASUS\\Desktop\\IS\\Projeto_IS\\Project\\SOLID.Middleware\\SOLID.Middleware.csproj",
+        "projectUniqueName": "C:\\IS\\proj\\Projeto_IS\\Project\\SOLID.Middleware\\SOLID.Middleware.csproj",
         "projectName": "SOLID.Middleware",
-        "projectPath": "C:\\Users\\ASUS\\Desktop\\IS\\Projeto_IS\\Project\\SOLID.Middleware\\SOLID.Middleware.csproj",
-        "packagesPath": "C:\\Users\\ASUS\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\ASUS\\Desktop\\IS\\Projeto_IS\\Project\\SOLID.Middleware\\obj\\",
+        "projectPath": "C:\\IS\\proj\\Projeto_IS\\Project\\SOLID.Middleware\\SOLID.Middleware.csproj",
+        "packagesPath": "C:\\Users\\simao\\.nuget\\packages\\",
+        "outputPath": "C:\\IS\\proj\\Projeto_IS\\Project\\SOLID.Middleware\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\ASUS\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\simao\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net10.0"

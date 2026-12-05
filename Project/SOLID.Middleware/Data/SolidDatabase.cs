@@ -709,7 +709,6 @@ public class SolidDatabase
         JOIN Applications a ON c.ApplicationId = a.Id 
         WHERE a.ResourceName = @app 
         AND c.ResourceName = @chan 
-        AND s.Evt = @evt
         AND (s.Evt = @evt OR s.Evt = 3)";
 
         using var cmd = new SqliteCommand(sql, conn);

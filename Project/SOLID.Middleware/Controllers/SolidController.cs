@@ -7,6 +7,7 @@
  */
 
 using Microsoft.AspNetCore.Mvc;
+using System.Net.Http.Json;
 using SOLID.Middleware.Data;
 using SOLID.Middleware.Models;
 
@@ -16,10 +17,20 @@ namespace SOLID.Middleware.Controllers;
 public class SolidController : ControllerBase
 {
     private static readonly SolidDatabase _db = new();
+    private static readonly HttpClient NotificationClient = new()
+    {
+        Timeout = TimeSpan.FromSeconds(5)
+    };
     private static readonly HashSet<string> ValidResourceTypes = new()
     {
         "application", "channel", "data-record", "subscription"
     };
+    private readonly ILogger<SolidController> _logger;
+
+    public SolidController(ILogger<SolidController> logger)
+    {
+        _logger = logger;
+    }
 
     private bool TryGetDiscoveryType(string? headerValue, out string? discoveryType, out IActionResult? errorResult)
     {
@@ -205,7 +216,7 @@ public class SolidController : ControllerBase
     // =========================================================================
 
     [HttpPost("/api/solid/{appName}/{channelName}")]
-    public IActionResult CreateDataRecord(
+    public async Task<IActionResult> CreateDataRecord(
         string appName,
         string channelName,
         [FromBody] SolidDataRecord? dataRecord)
@@ -225,8 +236,7 @@ public class SolidController : ControllerBase
         if (created == null)
             return BadRequest(new { error = "Could not create data-record." });
 
-        // TODO: Disparar notificações para subscrições ativas com evt = 1 (criação)
-        // var subs = _db.GetActiveSubscriptions(appName, channelName, 1);
+        await NotifySubscribersAsync(appName, channelName, created, 1, "creation");
 
         return Created($"/api/solid/{appName}/{channelName}/{created.ResourceName}", created);
     }
@@ -242,15 +252,66 @@ public class SolidController : ControllerBase
     }
 
     [HttpDelete("/api/solid/{appName}/{channelName}/{drName}")]
-    public IActionResult DeleteDataRecord(string appName, string channelName, string drName)
+    public async Task<IActionResult> DeleteDataRecord(string appName, string channelName, string drName)
     {
+        var dataRecord = _db.GetDataRecord(appName, channelName, drName);
+        if (dataRecord == null)
+            return NotFound(new { error = $"Data-record '{drName}' not found in '{appName}/{channelName}'." });
+
         if (!_db.DeleteDataRecord(appName, channelName, drName))
             return NotFound(new { error = $"Data-record '{drName}' not found in '{appName}/{channelName}'." });
 
-        // TODO: Disparar notificações para subscrições ativas com evt = 2 (eliminação)
-        // var subs = _db.GetActiveSubscriptions(appName, channelName, 2);
+        await NotifySubscribersAsync(appName, channelName, dataRecord, 2, "deletion");
 
         return NoContent();
+    }
+
+    private async Task NotifySubscribersAsync(
+        string appName,
+        string channelName,
+        SolidDataRecord dataRecord,
+        int eventType,
+        string eventName)
+    {
+        var subscriptions = _db.GetActiveSubscriptions(appName, channelName, eventType);
+        var notification = new SolidNotification
+        {
+            Event = eventName,
+            ResourcePath = $"/api/solid/{appName}/{channelName}/{dataRecord.ResourceName}",
+            DataRecord = dataRecord
+        };
+
+        foreach (var subscription in subscriptions)
+        {
+            try
+            {
+                using var response = await NotificationClient.PostAsJsonAsync(subscription.Endpoint, notification);
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning(
+                        "Notification to subscription {SubscriptionName} at {Endpoint} returned HTTP {StatusCode}.",
+                        subscription.ResourceName,
+                        subscription.Endpoint,
+                        (int)response.StatusCode);
+                }
+            }
+            catch (HttpRequestException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Could not deliver notification to subscription {SubscriptionName} at {Endpoint}.",
+                    subscription.ResourceName,
+                    subscription.Endpoint);
+            }
+            catch (TaskCanceledException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Notification to subscription {SubscriptionName} at {Endpoint} timed out.",
+                    subscription.ResourceName,
+                    subscription.Endpoint);
+            }
+        }
     }
 
     // =========================================================================

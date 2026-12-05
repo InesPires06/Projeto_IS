@@ -1,0 +1,16 @@
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\bin\Debug\net10.0\other\valve-notifications.xsd
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\bin\Debug\net10.0\WaterValveApp.exe
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\bin\Debug\net10.0\WaterValveApp.deps.json
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\bin\Debug\net10.0\WaterValveApp.runtimeconfig.json
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\bin\Debug\net10.0\WaterValveApp.dll
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\bin\Debug\net10.0\WaterValveApp.pdb
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\obj\Debug\net10.0\WaterValveApp.GeneratedMSBuildEditorConfig.editorconfig
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\obj\Debug\net10.0\WaterValveApp.AssemblyInfoInputs.cache
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\obj\Debug\net10.0\WaterValveApp.AssemblyInfo.cs
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\obj\Debug\net10.0\WaterValveApp.csproj.CoreCompileInputs.cache
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\obj\Debug\net10.0\WaterValveApp.sourcelink.json
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\obj\Debug\net10.0\WaterValveApp.dll
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\obj\Debug\net10.0\refint\WaterValveApp.dll
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\obj\Debug\net10.0\WaterValveApp.pdb
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\obj\Debug\net10.0\WaterValveApp.genruntimeconfig.cache
+C:\IS\proj\Projeto_IS\Project\WaterValveApp\obj\Debug\net10.0\ref\WaterValveApp.dll
