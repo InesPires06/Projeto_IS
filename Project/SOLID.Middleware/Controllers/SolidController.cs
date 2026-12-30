@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 using System.Net.Http.Json;
 using SOLID.Middleware.Data;
 using SOLID.Middleware.Models;
+using System.Text.Json;
 
 namespace SOLID.Middleware.Controllers;
 
@@ -216,29 +217,43 @@ public class SolidController : ControllerBase
     // =========================================================================
 
     [HttpPost("/api/solid/{appName}/{channelName}")]
-    public async Task<IActionResult> CreateDataRecord(
-        string appName,
-        string channelName,
-        [FromBody] SolidDataRecord? dataRecord)
+    public async Task<IActionResult> CreateInChannel(string appName, string channelName, [FromBody] JsonElement body)
     {
-        if (dataRecord == null || dataRecord.ResType != "data-record")
-        {
-            return BadRequest(new
-            {
-                error = "The 'res-type' property is mandatory and must be 'data-record'."
-            });
-        }
+        string? resType = body.ValueKind == JsonValueKind.Object
+            && body.TryGetProperty("res-type", out var t)
+            && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+
+        if (resType is not ("data-record" or "subscription"))
+            return BadRequest(new { error = "'res-type' must be 'data-record' or 'subscription'." });
 
         if (_db.GetChannel(appName, channelName) == null)
-            return NotFound(new { error = $"Parent channel '{channelName}' not found in application '{appName}'." });
+            return NotFound(new { error = $"Channel '{channelName}' not found." });
 
-        var created = _db.CreateDataRecord(appName, channelName, dataRecord);
-        if (created == null)
-            return BadRequest(new { error = "Could not create data-record." });
+        string basePath = $"/api/solid/{appName}/{channelName}";
 
-        await NotifySubscribersAsync(appName, channelName, created, 1, "creation");
+        try
+        {
+            if (resType == "data-record")
+            {
+                var record = body.Deserialize<SolidDataRecord>()!;
+                var created = _db.CreateDataRecord(appName, channelName, record)!;
+                await NotifySubscribersAsync(appName, channelName, created, 1, "creation");
+                return Created($"{basePath}/{created.ResourceName}", created);
+            }
 
-        return Created($"/api/solid/{appName}/{channelName}/{created.ResourceName}", created);
+            var sub = body.Deserialize<SolidSubscription>()!;
+            if (sub.Evt is not (1 or 2))
+                return BadRequest(new { error = "'evt' must be 1 (creation) or 2 (deletion)." });
+            if (string.IsNullOrWhiteSpace(sub.Endpoint))
+                return BadRequest(new { error = "'endpoint' is mandatory." });
+
+            var createdSub = _db.CreateSubscription(appName, channelName, sub)!;
+            return Created($"{basePath}/subs/{createdSub.ResourceName}", createdSub);
+        }
+        catch (JsonException)
+        {
+            return BadRequest(new { error = "Invalid property type in request body." });
+        }
     }
 
     [HttpGet("/api/solid/{appName}/{channelName}/{drName}")]
@@ -317,46 +332,6 @@ public class SolidController : ControllerBase
     // =========================================================================
     // NÍVEL 3: /api/solid/{appName}/{channelName}/subs/...  (Subscription)
     // =========================================================================
-
-    [HttpPost("/api/solid/{appName}/{channelName}/subs")]
-    public IActionResult CreateSubscription(
-        string appName,
-        string channelName,
-        [FromBody] SolidSubscription? subscription)
-    {
-        if (subscription == null || subscription.ResType != "subscription")
-        {
-            return BadRequest(new
-            {
-                error = "The 'res-type' property is mandatory and must be 'subscription'."
-            });
-        }
-
-        if (subscription.Evt is not (1 or 2 or 3))
-        {
-            return BadRequest(new
-            {
-                error = "The 'evt' property must be 1 (creation), 2 (deletion), or 3 (both)."
-            });
-        }
-        
-        if (string.IsNullOrWhiteSpace(subscription.Endpoint))
-        {
-            return BadRequest(new
-            {
-                error = "The 'endpoint' property is mandatory."
-            });
-        }
-
-        if (_db.GetChannel(appName, channelName) == null)
-            return NotFound(new { error = $"Parent channel '{channelName}' not found in application '{appName}'." });
-
-        var created = _db.CreateSubscription(appName, channelName, subscription);
-        if (created == null)
-            return BadRequest(new { error = "Could not create subscription." });
-
-        return Created($"/api/solid/{appName}/{channelName}/subs/{created.ResourceName}", created);
-    }
 
     [HttpGet("/api/solid/{appName}/{channelName}/subs/{subName}")]
     public IActionResult GetSubscription(string appName, string channelName, string subName)

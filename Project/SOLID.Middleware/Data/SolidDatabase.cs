@@ -621,7 +621,7 @@ public class SolidDatabase
         int? chanId = GetChannelId(conn, appId.Value, channelName);
         if (chanId == null) return null;
 
-        string name = EnsureUniqueDataRecordName(conn, chanId.Value, input.ResourceName);
+        string name = EnsureUniqueSubscriptionName(conn, chanId.Value, input.ResourceName);
         string dt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
         string sql =
         @"INSERT INTO Subscriptions (ChannelId, ResourceName, Evt, Endpoint, DtCreation, DtExpiration) 

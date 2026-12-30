@@ -130,7 +130,7 @@ try
     }
 
     using var subscriptionResponse = await httpClient.PostAsJsonAsync(
-        $"/api/solid/{applicationName}/{channelName}/subs",
+        $"/api/solid/{applicationName}/{channelName}",
         new Dictionary<string, object>
         {
             ["res-type"] = "subscription",
