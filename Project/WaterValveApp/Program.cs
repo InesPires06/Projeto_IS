@@ -45,6 +45,8 @@ schemas.Compile();
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(listenUrl);
+
+builder.Logging.SetMinimumLevel(LogLevel.Warning);
 var app = builder.Build();
 var persistenceLock = new SemaphoreSlim(1, 1);
 
