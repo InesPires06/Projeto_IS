@@ -66,6 +66,16 @@ public class SolidController : ControllerBase
         return Ok(_db.DiscoverFromRoot(discoveryType!));
     }
 
+    /// <summary>Cria uma application.</summary>
+    /// <remarks>
+    /// Se resource-name faltar ou já existir, é gerado um nome único.
+    ///
+    ///     { "res-type": "application", "resource-name": "app2", "resource-desc": "Exemplo" }
+    /// </remarks>
+    /// <response code="201">Application criada.</response>
+    /// <response code="400">res-type inválido.</response>
+    [ProducesResponseType(typeof(SolidApplication), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [HttpPost("/api/solid")]
     public IActionResult CreateApplication([FromBody] SolidApplication? app)
     {
@@ -85,6 +95,14 @@ public class SolidController : ControllerBase
     // NÍVEL 1: /api/solid/{appName}  (Application)
     // =========================================================================
 
+    /// <summary>Obtém uma application ou faz discovery dentro dela.</summary>
+    /// <remarks>Com o header solid-discovery (channel, data-record ou subscription) devolve uma lista de caminhos.</remarks>
+    /// <response code="200">A application, ou a lista de caminhos.</response>
+    /// <response code="400">Valor de solid-discovery inválido.</response>
+    /// <response code="404">A application não existe.</response>
+    [ProducesResponseType(typeof(SolidApplication), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpGet("/api/solid/{appName}")]
     public IActionResult GetOrDiscoverApplication(
         string appName,
@@ -105,6 +123,16 @@ public class SolidController : ControllerBase
         return Ok(app);
     }
 
+    /// <summary>Atualiza uma application.</summary>
+    /// <remarks>
+    ///     { "res-type": "application", "resource-name": "app2", "resource-desc": "Nova descrição" }
+    /// </remarks>
+    /// <response code="200">Application atualizada.</response>
+    /// <response code="400">res-type inválido.</response>
+    /// <response code="404">A application não existe.</response>
+    [ProducesResponseType(typeof(SolidApplication), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpPut("/api/solid/{appName}")]
     public IActionResult UpdateApplication(string appName, [FromBody] SolidApplication? app)
     {
@@ -123,6 +151,11 @@ public class SolidController : ControllerBase
         return Ok(updated);
     }
 
+    /// <summary>Apaga uma application e tudo o que ela contém.</summary>
+    /// <response code="204">Apagada.</response>
+    /// <response code="404">A application não existe.</response>
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpDelete("/api/solid/{appName}")]
     public IActionResult DeleteApplication(string appName)
     {
