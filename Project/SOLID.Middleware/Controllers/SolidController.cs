@@ -49,6 +49,12 @@ public class SolidController : ControllerBase
     // RAIZ: /api/solid
     // =========================================================================
 
+    /// <summary>Discovery em todo o middleware.</summary>
+    /// <remarks>Exige o header solid-discovery: application, channel, data-record ou subscription. Não existe "Get all".</remarks>
+    /// <response code="200">Lista de caminhos.</response>
+    /// <response code="400">Header em falta ou inválido.</response>
+    [ProducesResponseType(typeof(List<string>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [HttpGet("/api/solid")]
     public IActionResult DiscoverAtRoot([FromHeader(Name = "solid-discovery")] string? solidDiscovery = null)
     {
@@ -169,6 +175,16 @@ public class SolidController : ControllerBase
     // NÍVEL 2: /api/solid/{appName}/{channelName}  (Channel)
     // =========================================================================
 
+    /// <summary>Cria um channel numa application.</summary>
+    /// <remarks>
+    ///     { "res-type": "channel", "resource-name": "channel2", "resource-desc": "Exemplo" }
+    /// </remarks>
+    /// <response code="201">Channel criado.</response>
+    /// <response code="400">res-type inválido.</response>
+    /// <response code="404">A application não existe.</response>
+    [ProducesResponseType(typeof(SolidChannel), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpPost("/api/solid/{appName}")]
     public IActionResult CreateChannel(string appName, [FromBody] SolidChannel? channel)
     {
@@ -187,6 +203,14 @@ public class SolidController : ControllerBase
         return Created($"/api/solid/{appName}/{created!.ResourceName}", created);
     }
 
+    /// <summary>Obtém um channel ou faz discovery dentro dele.</summary>
+    /// <remarks>Com o header solid-discovery (data-record ou subscription) devolve uma lista de caminhos.</remarks>
+    /// <response code="200">O channel, ou a lista de caminhos.</response>
+    /// <response code="400">Valor de solid-discovery inválido.</response>
+    /// <response code="404">O channel não existe.</response>
+    [ProducesResponseType(typeof(SolidChannel), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpGet("/api/solid/{appName}/{channelName}")]
     public IActionResult GetOrDiscoverChannel(
         string appName,
@@ -208,6 +232,16 @@ public class SolidController : ControllerBase
         return Ok(channel);
     }
 
+    /// <summary>Atualiza um channel.</summary>
+    /// <remarks>
+    ///     { "res-type": "channel", "resource-name": "channel2", "resource-desc": "Nova descrição" }
+    /// </remarks>
+    /// <response code="200">Channel atualizado.</response>
+    /// <response code="400">res-type inválido.</response>
+    /// <response code="404">O channel não existe.</response>
+    [ProducesResponseType(typeof(SolidChannel), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpPut("/api/solid/{appName}/{channelName}")]
     public IActionResult UpdateChannel(string appName, string channelName, [FromBody] SolidChannel? channel)
     {
@@ -226,6 +260,11 @@ public class SolidController : ControllerBase
         return Ok(updated);
     }
 
+    /// <summary>Apaga um channel e os seus data-records e subscriptions.</summary>
+    /// <response code="204">Apagado.</response>
+    /// <response code="404">O channel não existe.</response>
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpDelete("/api/solid/{appName}/{channelName}")]
     public IActionResult DeleteChannel(string appName, string channelName)
     {
@@ -307,6 +346,14 @@ public class SolidController : ControllerBase
         }
     }
 
+    /// <summary>Obtém um data-record.</summary>
+    /// <remarks>Com o header solid-discovery devolve uma lista vazia.</remarks>
+    /// <response code="200">O data-record, ou uma lista vazia.</response>
+    /// <response code="400">Valor de solid-discovery inválido.</response>
+    /// <response code="404">O data-record não existe.</response>
+    [ProducesResponseType(typeof(SolidDataRecord), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpGet("/api/solid/{appName}/{channelName}/{drName}")]
     public IActionResult GetDataRecord(
     string appName, string channelName, string drName,
@@ -322,6 +369,11 @@ public class SolidController : ControllerBase
         return Ok(dr);
     }
 
+    /// <summary>Apaga um data-record e notifica as subscriptions de eliminação.</summary>
+    /// <response code="204">Apagado.</response>
+    /// <response code="404">O data-record não existe.</response>
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpDelete("/api/solid/{appName}/{channelName}/{drName}")]
     public async Task<IActionResult> DeleteDataRecord(string appName, string channelName, string drName)
     {
@@ -361,6 +413,14 @@ public class SolidController : ControllerBase
     // NÍVEL 3: /api/solid/{appName}/{channelName}/subs/...  (Subscription)
     // =========================================================================
 
+    /// <summary>Obtém uma subscription.</summary>
+    /// <remarks>Com o header solid-discovery devolve uma lista vazia.</remarks>
+    /// <response code="200">A subscription, ou uma lista vazia.</response>
+    /// <response code="400">Valor de solid-discovery inválido.</response>
+    /// <response code="404">A subscription não existe.</response>
+    [ProducesResponseType(typeof(SolidSubscription), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpGet("/api/solid/{appName}/{channelName}/subs/{subName}")]
     public IActionResult GetSubscription(
     string appName, string channelName, string subName,
@@ -376,6 +436,11 @@ public class SolidController : ControllerBase
         return Ok(sub);
     }
 
+    /// <summary>Apaga uma subscription.</summary>
+    /// <response code="204">Apagada.</response>
+    /// <response code="404">A subscription não existe.</response>
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpDelete("/api/solid/{appName}/{channelName}/subs/{subName}")]
     public IActionResult DeleteSubscription(string appName, string channelName, string subName)
     {
