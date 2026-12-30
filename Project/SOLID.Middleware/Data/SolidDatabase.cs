@@ -532,7 +532,7 @@ public class SolidDatabase
         if (chanId == null) return null;
 
         string name = EnsureUniqueDataRecordName(conn, chanId.Value, input.ResourceName);
-        string dt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+        string dt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss");
         string contentType = input.ContentType ?? "text/plain";
         string content = input.Content ?? "";
 
@@ -621,7 +621,7 @@ public class SolidDatabase
         if (chanId == null) return null;
 
         string name = EnsureUniqueSubscriptionName(conn, chanId.Value, input.ResourceName);
-        string dt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+        string dt = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss");
         string sql =
         @"INSERT INTO Subscriptions (ChannelId, ResourceName, Evt, Endpoint, DtCreation, DtExpiration) 
           VALUES (@chanId, @name, @evt, @endpoint, @dt, @exp)";
