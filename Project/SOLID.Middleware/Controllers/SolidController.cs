@@ -18,7 +18,7 @@ namespace SOLID.Middleware.Controllers;
 public class SolidController : ControllerBase
 {
     private static readonly SolidDatabase _db = new();
-    
+
     private static readonly HashSet<string> ValidResourceTypes = new()
     {
         "application", "channel", "data-record", "subscription"
@@ -263,11 +263,16 @@ public class SolidController : ControllerBase
     }
 
     [HttpGet("/api/solid/{appName}/{channelName}/{drName}")]
-    public IActionResult GetDataRecord(string appName, string channelName, string drName)
+    public IActionResult GetDataRecord(
+    string appName, string channelName, string drName,
+    [FromHeader(Name = "solid-discovery")] string? solidDiscovery = null)
     {
         var dr = _db.GetDataRecord(appName, channelName, drName);
         if (dr == null)
             return NotFound(new { error = $"Data-record '{drName}' not found in '{appName}/{channelName}'." });
+
+        if (TryGetDiscoveryType(solidDiscovery, out _, out var errorResult))
+            return errorResult ?? Ok(Array.Empty<string>());
 
         return Ok(dr);
     }
@@ -312,11 +317,16 @@ public class SolidController : ControllerBase
     // =========================================================================
 
     [HttpGet("/api/solid/{appName}/{channelName}/subs/{subName}")]
-    public IActionResult GetSubscription(string appName, string channelName, string subName)
+    public IActionResult GetSubscription(
+    string appName, string channelName, string subName,
+    [FromHeader(Name = "solid-discovery")] string? solidDiscovery = null)
     {
         var sub = _db.GetSubscription(appName, channelName, subName);
         if (sub == null)
             return NotFound(new { error = $"Subscription '{subName}' not found in '{appName}/{channelName}/subs'." });
+            
+        if (TryGetDiscoveryType(solidDiscovery, out _, out var errorResult))
+            return errorResult ?? Ok(Array.Empty<string>());
 
         return Ok(sub);
     }
