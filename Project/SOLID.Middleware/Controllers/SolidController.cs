@@ -7,11 +7,9 @@
  */
 
 using Microsoft.AspNetCore.Mvc;
-using System.Net.Http.Json;
 using SOLID.Middleware.Data;
 using SOLID.Middleware.Models;
 using System.Text.Json;
-using MQTTnet;
 using System.Globalization;
 
 namespace SOLID.Middleware.Controllers;
@@ -20,10 +18,7 @@ namespace SOLID.Middleware.Controllers;
 public class SolidController : ControllerBase
 {
     private static readonly SolidDatabase _db = new();
-    private static readonly HttpClient NotificationClient = new()
-    {
-        Timeout = TimeSpan.FromSeconds(5)
-    };
+    
     private static readonly HashSet<string> ValidResourceTypes = new()
     {
         "application", "channel", "data-record", "subscription"
@@ -306,52 +301,12 @@ public class SolidController : ControllerBase
         return true;
     }
 
-    private async Task NotifySubscribersAsync(
-     string appName, string channelName, SolidDataRecord dataRecord,
-     int eventType, string eventName)
-    {
-        var notification = new SolidNotification
-        {
-            Event = eventName,
-            ResourcePath = $"/api/solid/{appName}/{channelName}/{dataRecord.ResourceName}",
-            DataRecord = dataRecord
-        };
+    private Task NotifySubscribersAsync(
+    string appName, string channelName, SolidDataRecord dataRecord,
+    int eventType, string eventName) =>
+    SOLID.Middleware.Services.NotificationService.NotifyAsync(
+        _db, _logger, appName, channelName, dataRecord, eventType, eventName);
 
-        foreach (var sub in _db.GetActiveSubscriptions(appName, channelName, eventType))
-        {
-            try
-            {
-                if (sub.Endpoint.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-                    sub.Endpoint.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                {
-                    using var response = await NotificationClient.PostAsJsonAsync(sub.Endpoint, notification);
-                    response.EnsureSuccessStatusCode();
-                    continue;
-                }
-
-                var broker = new Uri(sub.Endpoint.Contains("://") ? sub.Endpoint : $"mqtt://{sub.Endpoint}");
-                using var client = new MqttClientFactory().CreateMqttClient();
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-
-                var options = new MqttClientOptionsBuilder()
-                    .WithTcpServer(broker.Host, broker.Port > 0 ? broker.Port : 1883)
-                    .Build();
-                await client.ConnectAsync(options, timeout.Token);
-
-                var message = new MqttApplicationMessageBuilder()
-                    .WithTopic($"api/solid/{appName}/{channelName}")
-                    .WithPayload(JsonSerializer.Serialize(notification))
-                    .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce)
-                    .Build();
-                await client.PublishAsync(message, timeout.Token);
-                await client.DisconnectAsync();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Falha ao notificar {Sub} em {Endpoint}", sub.ResourceName, sub.Endpoint);
-            }
-        }
-    }
     // =========================================================================
     // NÍVEL 3: /api/solid/{appName}/{channelName}/subs/...  (Subscription)
     // =========================================================================

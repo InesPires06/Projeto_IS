@@ -561,7 +561,6 @@ public class SolidDatabase
 
     public SolidDataRecord? GetDataRecord(string appName, string channelName, string drName)
     {
-        RemoveExpiredResources();
 
         using var conn = OpenConnection();
         string sql =
@@ -683,21 +682,18 @@ public class SolidDatabase
 
         int? chanId = GetChannelId(conn, appId.Value, channelName);
         if (chanId == null) return false;
-        
+
         string sql =
         @"DELETE FROM Subscriptions
            WHERE ResourceName = @sub AND ChannelId = (@chanId)";
         using var cmd = new SqliteCommand(sql, conn);
         cmd.Parameters.AddWithValue("@sub", subName);
-        cmd.Parameters.AddWithValue("@chanId", chanId.Value);    
+        cmd.Parameters.AddWithValue("@chanId", chanId.Value);
         return cmd.ExecuteNonQuery() > 0;
     }
 
     public List<SolidSubscription> GetActiveSubscriptions(string appName, string channelName, int evtType)
     {
-
-        RemoveExpiredResources();
-
         var list = new List<SolidSubscription>();
         using var conn = OpenConnection();
 
@@ -782,27 +778,43 @@ public class SolidDatabase
         return candidate;
     }
 
-    public void RemoveExpiredResources()
+    public List<(string App, string Channel, SolidDataRecord Record)> RemoveExpiredResources()
     {
         using var conn = OpenConnection();
-        string nowIso = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss");
-
-        using var cmdDr = conn.CreateCommand();
-        cmdDr.CommandText = @"
-            DELETE FROM DataRecords
-            WHERE DtExpiration IS NOT NULL
-              AND TRIM(DtExpiration) != ''
-              AND DtExpiration <= @now;";
-        cmdDr.Parameters.AddWithValue("@now", nowIso);
-        cmdDr.ExecuteNonQuery();
+        string now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss");
 
         using var cmdSub = conn.CreateCommand();
-        cmdSub.CommandText = @"
-            DELETE FROM Subscriptions
-            WHERE DtExpiration IS NOT NULL
-              AND TRIM(DtExpiration) != ''
-              AND DtExpiration <= @now;";
-        cmdSub.Parameters.AddWithValue("@now", nowIso);
+        cmdSub.CommandText = @"DELETE FROM Subscriptions
+        WHERE IFNULL(DtExpiration, '') != '' AND DtExpiration <= @now;";
+        cmdSub.Parameters.AddWithValue("@now", now);
         cmdSub.ExecuteNonQuery();
+
+        var expired = new List<(string App, string Channel, SolidDataRecord Record)>();
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = @"DELETE FROM DataRecords
+        WHERE IFNULL(DtExpiration, '') != '' AND DtExpiration <= @now
+        RETURNING
+            (SELECT a.ResourceName FROM Channels c JOIN Applications a ON c.ApplicationId = a.Id
+             WHERE c.Id = DataRecords.ChannelId),
+            (SELECT ResourceName FROM Channels WHERE Id = DataRecords.ChannelId),
+            ResourceName, ContentType, Content, DtCreation, DtExpiration;";
+        cmd.Parameters.AddWithValue("@now", now);
+
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            expired.Add((r.GetString(0), r.GetString(1), new SolidDataRecord
+            {
+                ResType = "data-record",
+                ResourceName = r.GetString(2),
+                ContentType = r.GetString(3),
+                Content = r.GetString(4),
+                DtCreation = r.GetString(5),
+                DtExpiration = r.GetString(6)
+            }));
+        }
+
+        return expired;
     }
 }

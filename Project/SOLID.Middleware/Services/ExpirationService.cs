@@ -11,7 +11,11 @@ public class ExpirationService(ILogger<ExpirationService> logger) : BackgroundSe
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try { db.RemoveExpiredResources(); }
+            try
+            {
+                foreach (var (app, channel, record) in db.RemoveExpiredResources())
+                    await NotificationService.NotifyAsync(db, logger, app, channel, record, 2, "deletion");
+            }
             catch (Exception ex) { logger.LogError(ex, "Erro ao remover recursos expirados"); }
         }
     }
