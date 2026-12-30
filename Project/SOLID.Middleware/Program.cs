@@ -8,6 +8,10 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+
+//Remove expired resources every second
+builder.Services.AddHostedService<SOLID.Middleware.Services.ExpirationService>();
+
 var app = builder.Build();
 
 // Ativa a interface Swagger em http://localhost:8765/swagger

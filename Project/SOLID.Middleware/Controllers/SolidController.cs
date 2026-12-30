@@ -12,6 +12,7 @@ using SOLID.Middleware.Data;
 using SOLID.Middleware.Models;
 using System.Text.Json;
 using MQTTnet;
+using System.Globalization;
 
 namespace SOLID.Middleware.Controllers;
 
@@ -237,6 +238,11 @@ public class SolidController : ControllerBase
             if (resType == "data-record")
             {
                 var record = body.Deserialize<SolidDataRecord>()!;
+
+                if (!TryNormalizeExpiration(record.DtExpiration, out var recordExp))
+                    return BadRequest(new { error = "'dt-expiration' must be an ISO 8601 date-time." });
+                record.DtExpiration = recordExp;
+
                 var created = _db.CreateDataRecord(appName, channelName, record)!;
                 await NotifySubscribersAsync(appName, channelName, created, 1, "creation");
                 return Created($"{basePath}/{created.ResourceName}", created);
@@ -247,6 +253,10 @@ public class SolidController : ControllerBase
                 return BadRequest(new { error = "'evt' must be 1 (creation) or 2 (deletion)." });
             if (string.IsNullOrWhiteSpace(sub.Endpoint))
                 return BadRequest(new { error = "'endpoint' is mandatory." });
+
+            if (!TryNormalizeExpiration(sub.DtExpiration, out var subExp))
+                return BadRequest(new { error = "'dt-expiration' must be an ISO 8601 date-time." });
+            sub.DtExpiration = subExp;
 
             var createdSub = _db.CreateSubscription(appName, channelName, sub)!;
             return Created($"{basePath}/subs/{createdSub.ResourceName}", createdSub);
@@ -280,6 +290,20 @@ public class SolidController : ControllerBase
         await NotifySubscribersAsync(appName, channelName, dataRecord, 2, "deletion");
 
         return NoContent();
+    }
+
+    private static bool TryNormalizeExpiration(string? value, out string normalized)
+    {
+        normalized = string.Empty;
+        if (string.IsNullOrWhiteSpace(value)) return true;
+
+        string[] formats = { "yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK" };
+        if (!DateTimeOffset.TryParseExact(value, formats, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var date))
+            return false;
+
+        normalized = date.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+        return true;
     }
 
     private async Task NotifySubscribersAsync(
