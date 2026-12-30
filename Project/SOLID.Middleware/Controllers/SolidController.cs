@@ -11,6 +11,7 @@ using System.Net.Http.Json;
 using SOLID.Middleware.Data;
 using SOLID.Middleware.Models;
 using System.Text.Json;
+using MQTTnet;
 
 namespace SOLID.Middleware.Controllers;
 
@@ -282,13 +283,9 @@ public class SolidController : ControllerBase
     }
 
     private async Task NotifySubscribersAsync(
-        string appName,
-        string channelName,
-        SolidDataRecord dataRecord,
-        int eventType,
-        string eventName)
+     string appName, string channelName, SolidDataRecord dataRecord,
+     int eventType, string eventName)
     {
-        var subscriptions = _db.GetActiveSubscriptions(appName, channelName, eventType);
         var notification = new SolidNotification
         {
             Event = eventName,
@@ -296,39 +293,41 @@ public class SolidController : ControllerBase
             DataRecord = dataRecord
         };
 
-        foreach (var subscription in subscriptions)
+        foreach (var sub in _db.GetActiveSubscriptions(appName, channelName, eventType))
         {
             try
             {
-                using var response = await NotificationClient.PostAsJsonAsync(subscription.Endpoint, notification);
-                if (!response.IsSuccessStatusCode)
+                if (sub.Endpoint.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                    sub.Endpoint.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 {
-                    _logger.LogWarning(
-                        "Notification to subscription {SubscriptionName} at {Endpoint} returned HTTP {StatusCode}.",
-                        subscription.ResourceName,
-                        subscription.Endpoint,
-                        (int)response.StatusCode);
+                    using var response = await NotificationClient.PostAsJsonAsync(sub.Endpoint, notification);
+                    response.EnsureSuccessStatusCode();
+                    continue;
                 }
+
+                var broker = new Uri(sub.Endpoint.Contains("://") ? sub.Endpoint : $"mqtt://{sub.Endpoint}");
+                using var client = new MqttClientFactory().CreateMqttClient();
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+                var options = new MqttClientOptionsBuilder()
+                    .WithTcpServer(broker.Host, broker.Port > 0 ? broker.Port : 1883)
+                    .Build();
+                await client.ConnectAsync(options, timeout.Token);
+
+                var message = new MqttApplicationMessageBuilder()
+                    .WithTopic($"api/solid/{appName}/{channelName}")
+                    .WithPayload(JsonSerializer.Serialize(notification))
+                    .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce)
+                    .Build();
+                await client.PublishAsync(message, timeout.Token);
+                await client.DisconnectAsync();
             }
-            catch (HttpRequestException exception)
+            catch (Exception ex)
             {
-                _logger.LogWarning(
-                    exception,
-                    "Could not deliver notification to subscription {SubscriptionName} at {Endpoint}.",
-                    subscription.ResourceName,
-                    subscription.Endpoint);
-            }
-            catch (TaskCanceledException exception)
-            {
-                _logger.LogWarning(
-                    exception,
-                    "Notification to subscription {SubscriptionName} at {Endpoint} timed out.",
-                    subscription.ResourceName,
-                    subscription.Endpoint);
+                _logger.LogWarning(ex, "Falha ao notificar {Sub} em {Endpoint}", sub.ResourceName, sub.Endpoint);
             }
         }
     }
-
     // =========================================================================
     // NÍVEL 3: /api/solid/{appName}/{channelName}/subs/...  (Subscription)
     // =========================================================================
