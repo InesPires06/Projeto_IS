@@ -1,10 +1,3 @@
-/*
- * Projeto: SOLID - Service-Oriented Layer for Interoperable Data
- * Ficheiro: SolidController.cs
- * Autor: Gabriel
- * Descrição: Controlador RESTful com operações CRUD e Discovery para os recursos
- *            'application' e 'channel', com parâmetros expostos no Swagger.
- */
 
 using Microsoft.AspNetCore.Mvc;
 using SOLID.Middleware.Data;
@@ -213,6 +206,25 @@ public class SolidController : ControllerBase
     // NÍVEL 3: /api/solid/{appName}/{channelName}/{drName}  (Data-Record)
     // =========================================================================
 
+    /// <summary>Cria um data-record ou uma subscription num canal.</summary>
+    /// <remarks>
+    /// O recurso criado depende da propriedade res-type.
+    ///
+    /// Data-record:
+    ///
+    ///     { "res-type": "data-record", "resource-name": "dr2", "content-type": "text/plain", "content": "42", "dt-expiration": "" }
+    ///
+    /// Subscription (evt: 1 = criação, 2 = eliminação):
+    ///
+    ///     { "res-type": "subscription", "resource-name": "sub2", "evt": 1, "endpoint": "mqtt://localhost:1883", "dt-expiration": "" }
+    /// </remarks>
+    /// <response code="201">Recurso criado; devolve a representação completa.</response>
+    /// <response code="400">res-type, evt, endpoint ou dt-expiration inválidos.</response>
+    /// <response code="404">O canal não existe.</response>
+    /// 
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpPost("/api/solid/{appName}/{channelName}")]
     public async Task<IActionResult> CreateInChannel(string appName, string channelName, [FromBody] JsonElement body)
     {
@@ -324,7 +336,7 @@ public class SolidController : ControllerBase
         var sub = _db.GetSubscription(appName, channelName, subName);
         if (sub == null)
             return NotFound(new { error = $"Subscription '{subName}' not found in '{appName}/{channelName}/subs'." });
-            
+
         if (TryGetDiscoveryType(solidDiscovery, out _, out var errorResult))
             return errorResult ?? Ok(Array.Empty<string>());
 
