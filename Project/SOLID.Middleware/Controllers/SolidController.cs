@@ -1,4 +1,3 @@
-
 using Microsoft.AspNetCore.Mvc;
 using SOLID.Middleware.Data;
 using SOLID.Middleware.Models;
@@ -45,6 +44,32 @@ public class SolidController : ControllerBase
         return true;
     }
 
+    private IActionResult? ValidateResourceName(string? resourceName, bool disallowSubs = false)
+    {
+        if (string.IsNullOrWhiteSpace(resourceName))
+            return null;
+
+        string trimmed = resourceName.Trim();
+
+        if (trimmed.Contains('/'))
+        {
+            return BadRequest(new
+            {
+                error = "'resource-name' cannot contain '/'."
+            });
+        }
+
+        if (disallowSubs && string.Equals(trimmed, "subs", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest(new
+            {
+                error = "'resource-name' cannot be 'subs' for a data-record."
+            });
+        }
+
+        return null;
+    }
+
     // =========================================================================
     // RAIZ: /api/solid
     // =========================================================================
@@ -79,7 +104,7 @@ public class SolidController : ControllerBase
     ///     { "res-type": "application", "resource-name": "app2", "resource-desc": "Exemplo" }
     /// </remarks>
     /// <response code="201">Application criada.</response>
-    /// <response code="400">res-type inválido.</response>
+    /// <response code="400">res-type ou resource-name inválido.</response>
     [ProducesResponseType(typeof(SolidApplication), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [HttpPost("/api/solid")]
@@ -92,6 +117,9 @@ public class SolidController : ControllerBase
                 error = "The 'res-type' property is mandatory and must be 'application'."
             });
         }
+
+        if (ValidateResourceName(app.ResourceName) is { } nameError)
+            return nameError;
 
         var created = _db.CreateApplication(app);
         return Created($"/api/solid/{created.ResourceName}", created);
@@ -134,7 +162,7 @@ public class SolidController : ControllerBase
     ///     { "res-type": "application", "resource-name": "app2", "resource-desc": "Nova descrição" }
     /// </remarks>
     /// <response code="200">Application atualizada.</response>
-    /// <response code="400">res-type inválido.</response>
+    /// <response code="400">res-type ou resource-name inválido.</response>
     /// <response code="404">A application não existe.</response>
     [ProducesResponseType(typeof(SolidApplication), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
@@ -149,6 +177,9 @@ public class SolidController : ControllerBase
                 error = "The 'res-type' property is mandatory and must be 'application'."
             });
         }
+
+        if (ValidateResourceName(app.ResourceName) is { } nameError)
+            return nameError;
 
         var updated = _db.UpdateApplication(appName, app);
         if (updated == null)
@@ -180,7 +211,7 @@ public class SolidController : ControllerBase
     ///     { "res-type": "channel", "resource-name": "channel2", "resource-desc": "Exemplo" }
     /// </remarks>
     /// <response code="201">Channel criado.</response>
-    /// <response code="400">res-type inválido.</response>
+    /// <response code="400">res-type ou resource-name inválido.</response>
     /// <response code="404">A application não existe.</response>
     [ProducesResponseType(typeof(SolidChannel), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
@@ -195,6 +226,9 @@ public class SolidController : ControllerBase
                 error = "The 'res-type' property is mandatory and must be 'channel'."
             });
         }
+
+        if (ValidateResourceName(channel.ResourceName) is { } nameError)
+            return nameError;
 
         if (_db.GetApplication(appName) == null)
             return NotFound(new { error = $"Parent application '{appName}' not found." });
@@ -237,7 +271,7 @@ public class SolidController : ControllerBase
     ///     { "res-type": "channel", "resource-name": "channel2", "resource-desc": "Nova descrição" }
     /// </remarks>
     /// <response code="200">Channel atualizado.</response>
-    /// <response code="400">res-type inválido.</response>
+    /// <response code="400">res-type ou resource-name inválido.</response>
     /// <response code="404">O channel não existe.</response>
     [ProducesResponseType(typeof(SolidChannel), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
@@ -252,6 +286,9 @@ public class SolidController : ControllerBase
                 error = "The 'res-type' property is mandatory and must be 'channel'."
             });
         }
+
+        if (ValidateResourceName(channel.ResourceName) is { } nameError)
+            return nameError;
 
         var updated = _db.UpdateChannel(appName, channelName, channel);
         if (updated == null)
@@ -291,9 +328,8 @@ public class SolidController : ControllerBase
     ///     { "res-type": "subscription", "resource-name": "sub2", "evt": 1, "endpoint": "mqtt://localhost:1883", "dt-expiration": "" }
     /// </remarks>
     /// <response code="201">Recurso criado; devolve a representação completa.</response>
-    /// <response code="400">res-type, evt, endpoint ou dt-expiration inválidos.</response>
+    /// <response code="400">res-type, resource-name, evt, endpoint ou dt-expiration inválidos.</response>
     /// <response code="404">O canal não existe.</response>
-    /// 
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
@@ -318,6 +354,9 @@ public class SolidController : ControllerBase
             {
                 var record = body.Deserialize<SolidDataRecord>()!;
 
+                if (ValidateResourceName(record.ResourceName, disallowSubs: true) is { } drNameError)
+                    return drNameError;
+
                 if (!TryNormalizeExpiration(record.DtExpiration, out var recordExp))
                     return BadRequest(new { error = "'dt-expiration' must be an ISO 8601 date-time." });
                 record.DtExpiration = recordExp;
@@ -328,6 +367,10 @@ public class SolidController : ControllerBase
             }
 
             var sub = body.Deserialize<SolidSubscription>()!;
+
+            if (ValidateResourceName(sub.ResourceName) is { } subNameError)
+                return subNameError;
+
             if (sub.Evt is not (1 or 2))
                 return BadRequest(new { error = "'evt' must be 1 (creation) or 2 (deletion)." });
             if (string.IsNullOrWhiteSpace(sub.Endpoint))
@@ -356,8 +399,8 @@ public class SolidController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpGet("/api/solid/{appName}/{channelName}/{drName}")]
     public IActionResult GetDataRecord(
-    string appName, string channelName, string drName,
-    [FromHeader(Name = "solid-discovery")] string? solidDiscovery = null)
+        string appName, string channelName, string drName,
+        [FromHeader(Name = "solid-discovery")] string? solidDiscovery = null)
     {
         var dr = _db.GetDataRecord(appName, channelName, drName);
         if (dr == null)
@@ -404,10 +447,10 @@ public class SolidController : ControllerBase
     }
 
     private Task NotifySubscribersAsync(
-    string appName, string channelName, SolidDataRecord dataRecord,
-    int eventType, string eventName) =>
-    SOLID.Middleware.Services.NotificationService.NotifyAsync(
-        _db, _logger, appName, channelName, dataRecord, eventType, eventName);
+        string appName, string channelName, SolidDataRecord dataRecord,
+        int eventType, string eventName) =>
+        SOLID.Middleware.Services.NotificationService.NotifyAsync(
+            _db, _logger, appName, channelName, dataRecord, eventType, eventName);
 
     // =========================================================================
     // NÍVEL 3: /api/solid/{appName}/{channelName}/subs/...  (Subscription)
@@ -423,8 +466,8 @@ public class SolidController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     [HttpGet("/api/solid/{appName}/{channelName}/subs/{subName}")]
     public IActionResult GetSubscription(
-    string appName, string channelName, string subName,
-    [FromHeader(Name = "solid-discovery")] string? solidDiscovery = null)
+        string appName, string channelName, string subName,
+        [FromHeader(Name = "solid-discovery")] string? solidDiscovery = null)
     {
         var sub = _db.GetSubscription(appName, channelName, subName);
         if (sub == null)
@@ -449,5 +492,4 @@ public class SolidController : ControllerBase
 
         return NoContent();
     }
-
 }
