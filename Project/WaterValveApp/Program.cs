@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 
 const string applicationName = "moisture-sensor";
 const string channelName = "soil-moisture";
+const string valveApplicationName = "water-valve";
 
 int threshold;
 while (true)
@@ -101,6 +102,18 @@ await app.StartAsync();
 try
 {
     using var httpClient = new HttpClient { BaseAddress = new Uri(baseUrl) };
+
+    await EnsureResourceAsync(
+        httpClient,
+        $"/api/solid/{valveApplicationName}",
+        "/api/solid",
+        new Dictionary<string, string>
+        {
+            ["res-type"] = "application",
+            ["resource-name"] = valveApplicationName,
+            ["resource-desc"] = "Automatic irrigation water valve application"
+        });
+
     await EnsureResourceAsync(
         httpClient,
         $"/api/solid/{applicationName}",
@@ -111,6 +124,7 @@ try
             ["resource-name"] = applicationName,
             ["resource-desc"] = "Soil moisture sensor application"
         });
+
     await EnsureResourceAsync(
         httpClient,
         $"/api/solid/{applicationName}/{channelName}",
